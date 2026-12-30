@@ -7,7 +7,9 @@ NCURSES_CFLAGS := $(shell $(PKG_CONFIG) --cflags ncursesw 2>/dev/null || echo -D
 NCURSES_LIBS   := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -lncursesw)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(NCURSES_CFLAGS)
 CFLAGS  ?= -O2
-CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror -Iinclude
+# Pass WERROR= to build with warnings only (what a package build does).
+WERROR  ?= -Werror
+CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
 PREFIX  ?= /usr/local
 LIBDIR  ?= $(PREFIX)/lib
 INSTALL ?= install
