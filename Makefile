@@ -2,12 +2,12 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 CC      ?= cc
-CFLAGS  ?= -O2
 PKG_CONFIG ?= pkg-config
 NCURSES_CFLAGS := $(shell $(PKG_CONFIG) --cflags ncursesw 2>/dev/null || echo -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600)
 NCURSES_LIBS   := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -lncursesw)
-CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L \
-	-Iinclude $(NCURSES_CFLAGS)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(NCURSES_CFLAGS)
+CFLAGS  ?= -O2
+CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror -Iinclude
 PREFIX  ?= /usr/local
 LIBDIR  ?= $(PREFIX)/lib
 INSTALL ?= install
@@ -49,7 +49,7 @@ $(LIB): $(OBJS)
 	$(AR) rcs $@ $^
 
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(BUILD):
 	mkdir -p $@ $(BUILD)/san $(BUILD)/tests $(BUILD)/hdr $(BUILD)/pic $(BUILD)/shared
@@ -58,21 +58,21 @@ test: check-headers check-install check-shared $(TEST_BINS) ## Build and run the
 	@set -e; for t in $(TEST_BINS); do echo "== $$t"; $$t; done
 
 $(BUILD)/san/%.o: src/%.c $(HEADERS) | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN_FLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN_FLAGS) -c -o $@ $<
 
 $(SAN_LIB): $(SAN_OBJS)
 	rm -f $@
 	$(AR) rcs $@ $^
 
 $(BUILD)/tests/%: tests/%.c $(wildcard tests/*.h) $(SAN_LIB) $(HEADERS) | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN_FLAGS) $(LDFLAGS) -no-pie -o $@ $< $(SAN_LIB) $(NCURSES_LIBS) -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN_FLAGS) $(LDFLAGS) -no-pie -o $@ $< $(SAN_LIB) $(NCURSES_LIBS) -lm
 
 # Every public header must compile alone, and twice (include guards).
 check-headers: | $(BUILD) ## Compile every public header on its own
 	@set -e; for h in $(HEADERS); do \
 	  n=$$(basename $$h .h); \
 	  printf '#include <ctui/%s.h>\n#include <ctui/%s.h>\nint ctui_hdr_check_%s;\n' $$n $$n $$n > $(BUILD)/hdr/$$n.c; \
-	  $(CC) $(CFLAGS) -fsyntax-only $(BUILD)/hdr/$$n.c; \
+	  $(CC) $(CPPFLAGS) $(CFLAGS) -fsyntax-only $(BUILD)/hdr/$$n.c; \
 	done; echo "headers ok"
 
 # Install under build/stage and build tests/consumer.c with pkg-config only,
@@ -90,7 +90,7 @@ check-install: $(LIB) ## Build a consumer against the installed library
 shared: $(SHLIB) ## Build the shared library
 
 $(BUILD)/pic/%.o: src/%.c $(HEADERS) | $(BUILD)
-	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -c -o $@ $<
 
 $(SHLIB): $(PIC_OBJS) libctui.map
 	$(CC) $(CFLAGS) $(LDFLAGS) -shared -Wl,-soname,libctui.so.$(SOVERSION) \
@@ -121,8 +121,7 @@ format-check: ## Fail when a source is not formatted
 	clang-format --dry-run -Werror $(SOURCES)
 
 lint: ## Run clang-tidy on the sources
-	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude \
-		$(NCURSES_CFLAGS)
+	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude $(CPPFLAGS)
 
 # DESTDIR stages the files for packaging; the .pc keeps the real PREFIX.
 install: $(LIB) ## Install the static library, headers and ctui.pc
