@@ -40,7 +40,7 @@ TEST_BINS := $(TEST_SRCS:tests/%.c=$(BUILD)/tests/%)
 
 .PHONY: all help test check-headers check-install check-shared format format-check lint clean install uninstall shared install-shared
 
-all: $(LIB) ## Build the static library
+all: $(LIB) ## Build the static library (default target).
 
 $(LIB): $(OBJS)
 	rm -f $@
@@ -52,7 +52,7 @@ $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 $(BUILD):
 	mkdir -p $@ $(BUILD)/san $(BUILD)/tests $(BUILD)/hdr $(BUILD)/pic $(BUILD)/shared
 
-test: check-headers check-install check-shared $(TEST_BINS) ## Build and run the unit tests and the install checks
+test: check-headers check-install check-shared $(TEST_BINS) ## Build and run the unit tests and the install checks.
 	@set -e; for t in $(TEST_BINS); do echo "== $$t"; $$t; done
 
 $(BUILD)/san/%.o: src/%.c $(HEADERS) | $(BUILD)
@@ -66,7 +66,7 @@ $(BUILD)/tests/%: tests/%.c $(wildcard tests/*.h) $(SAN_LIB) $(HEADERS) | $(BUIL
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN_FLAGS) $(LDFLAGS) -no-pie -o $@ $< $(SAN_LIB) $(NCURSES_LIBS) -lm
 
 # Every public header must compile alone, and twice (include guards).
-check-headers: | $(BUILD) ## Compile every public header on its own
+check-headers: | $(BUILD) ## Compile every public header on its own.
 	@set -e; for h in $(HEADERS); do \
 	  n=$$(basename $$h .h); \
 	  printf '#include <ctui/%s.h>\n#include <ctui/%s.h>\nint ctui_hdr_check_%s;\n' $$n $$n $$n > $(BUILD)/hdr/$$n.c; \
@@ -76,7 +76,7 @@ check-headers: | $(BUILD) ## Compile every public header on its own
 # Install under build/stage and build tests/consumer.c with pkg-config only,
 # the way another project would use the library.
 STAGE := $(abspath $(BUILD))/stage
-check-install: $(LIB) ## Build a consumer against the installed library
+check-install: $(LIB) ## Build a consumer against the installed library.
 	@$(MAKE) --no-print-directory uninstall PREFIX=$(STAGE) DESTDIR= >/dev/null
 	@$(MAKE) --no-print-directory install PREFIX=$(STAGE) DESTDIR= >/dev/null
 	@export PKG_CONFIG_PATH=$(STAGE)/lib/pkgconfig; \
@@ -85,7 +85,7 @@ check-install: $(LIB) ## Build a consumer against the installed library
 	  $$($(PKG_CONFIG) --libs ctui) && $(BUILD)/consumer && echo "install ok"
 
 # Shared library: separate -fPIC objects, only the ctui_ API is exported.
-shared: $(SHLIB) ## Build the shared library
+shared: $(SHLIB) ## Build the shared library.
 
 $(BUILD)/pic/%.o: src/%.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -c -o $@ $<
@@ -94,14 +94,14 @@ $(SHLIB): $(PIC_OBJS) libctui.map
 	$(CC) $(CFLAGS) $(LDFLAGS) -shared -Wl,-soname,libctui.so.$(SOVERSION) \
 	  -Wl,--version-script=libctui.map -o $@ $(PIC_OBJS) $(NCURSES_LIBS) -lm
 
-install-shared: install $(SHLIB) ## Install the static and the shared libraries
+install-shared: install $(SHLIB) ## Install the static and the shared libraries.
 	$(INSTALL) -m 755 $(SHLIB) $(DESTDIR)$(LIBDIR)/libctui.so.$(VERSION)
 	ln -sf libctui.so.$(VERSION) $(DESTDIR)$(LIBDIR)/libctui.so.$(SOVERSION)
 	ln -sf libctui.so.$(SOVERSION) $(DESTDIR)$(LIBDIR)/libctui.so
 
 # Link tests/consumer.c against the shared library; check the SONAME and that
 # nothing but ctui_ symbols is exported.
-check-shared: $(SHLIB) | $(BUILD) ## Check the SONAME and the exported symbols
+check-shared: $(SHLIB) | $(BUILD) ## Check the SONAME and the exported symbols.
 	@ln -sf ../libctui.so.$(VERSION) $(BUILD)/shared/libctui.so
 	@ln -sf ../libctui.so.$(VERSION) $(BUILD)/shared/libctui.so.$(SOVERSION)
 	@$(CC) -std=c11 -Wall -Wextra -Wpedantic -Werror $(LDFLAGS) -Iinclude $(NCURSES_CFLAGS) \
@@ -112,31 +112,45 @@ check-shared: $(SHLIB) | $(BUILD) ## Check the SONAME and the exported symbols
 	@! nm -D --defined-only $(SHLIB) | grep -v ' ctui_' | grep -q .
 	@echo "shared ok"
 
-format: ## Format the sources with clang-format
+format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
 
-format-check: ## Fail when a source is not formatted
+format-check: ## Check the formatting without modifying files.
 	clang-format --dry-run -Werror $(SOURCES)
 
-lint: ## Run clang-tidy on the sources
+lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude $(CPPFLAGS)
 
 # DESTDIR stages the files for packaging; the .pc keeps the real PREFIX.
-install: $(LIB) ## Install the static library, headers and ctui.pc
+install: $(LIB) ## Install the static library, headers and ctui.pc under PREFIX, honouring DESTDIR.
 	$(INSTALL) -d $(DESTDIR)$(LIBDIR)/pkgconfig $(DESTDIR)$(PREFIX)/include/ctui
 	$(INSTALL) -m 644 $(LIB) $(DESTDIR)$(LIBDIR)/libctui.a
 	$(INSTALL) -m 644 $(HEADERS) $(DESTDIR)$(PREFIX)/include/ctui/
 	sed -e 's|@PREFIX@|$(PREFIX)|' -e 's|@LIBDIR@|$(LIBDIR)|' \
 	  -e 's|@VERSION@|$(VERSION)|' ctui.pc.in > $(DESTDIR)$(LIBDIR)/pkgconfig/ctui.pc
 
-uninstall: ## Remove the installed files
+uninstall: ## Remove the files installed under PREFIX.
 	rm -f $(DESTDIR)$(LIBDIR)/libctui.so $(DESTDIR)$(LIBDIR)/libctui.so.$(SOVERSION) \
 	  $(DESTDIR)$(LIBDIR)/libctui.so.$(VERSION)
 	rm -f $(DESTDIR)$(LIBDIR)/libctui.a $(DESTDIR)$(LIBDIR)/pkgconfig/ctui.pc
 	rm -rf $(DESTDIR)$(PREFIX)/include/ctui
 
-clean: ## Remove the build directory
+clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
 
-help: ## List the make targets
-	@awk -F':.*## ' '/^[a-z][a-z-]*:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+help: ## Show the targets and the build options.
+	@printf 'Usage: make [target] [VARIABLE=value ...]\n\nTargets:\n'
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf '\nOptions:\n'
+	@printf '  %-16s %s\n' \
+		'CC' 'C compiler (default: cc).' \
+		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
+		'CPPFLAGS' 'Preprocessor flags; the ncurses flags are added.' \
+		'LDFLAGS' 'Linker flags.' \
+		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
+		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
+		'PREFIX' 'Installation prefix (default: /usr/local).' \
+		'LIBDIR' 'Directory of the libraries (default: PREFIX/lib).' \
+		'INSTALL' 'install executable (default: install).' \
+		'DESTDIR' 'Installation staging directory.' \
+		'SANITIZE' 'Test sanitizers (default: address,undefined; empty disables them).'
