@@ -104,7 +104,8 @@ jobs:
       # `uv tool install multicz` fails under 3.11.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: false
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
       - name: Install multicz
         run: uv tool install multicz
       - name: Configure git author from the PAT owner
