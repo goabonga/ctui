@@ -36,11 +36,7 @@ SAN_LIB   := $(BUILD)/libctui-san.a
 TEST_SRCS := $(sort $(wildcard tests/test_*.c))
 TEST_BINS := $(TEST_SRCS:tests/%.c=$(BUILD)/tests/%)
 
-.DEFAULT_GOAL := all
-.PHONY: help all test check-headers check-install check-shared format format-check lint clean install uninstall shared install-shared
-
-help: ## List the make targets
-	@awk -F':.*## ' '/^[a-z][a-z-]*:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+.PHONY: all help test check-headers check-install check-shared format format-check lint clean install uninstall shared install-shared
 
 all: $(LIB) ## Build the static library
 
@@ -139,3 +135,6 @@ uninstall: ## Remove the installed files
 
 clean: ## Remove the build directory
 	rm -rf $(BUILD)
+
+help: ## List the make targets
+	@awk -F':.*## ' '/^[a-z][a-z-]*:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
